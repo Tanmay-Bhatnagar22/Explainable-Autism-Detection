@@ -1,0 +1,67 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets/
+
+# Node.js
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Machine learning models
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+weights/
+checkpoints/
+
+# Research datasets and sensitive media
+datasets/
+uploads/
+downloads/
+temp/
+tmp/
+patient_data/
+private_data/
+
+# Research notebooks - excluded pending privacy review
+notebooks/*.ipynb
+.ipynb_checkpoints/
+
+# Logs
+*.log
+logs/
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
