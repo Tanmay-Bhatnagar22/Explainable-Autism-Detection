@@ -7,8 +7,8 @@ Untrusted uploads, malformed media, oversized requests, decoder resource exhaust
 | Control | Implementation / verification |
 |---|---|
 | Local access | Bind backend and frontend to loopback; no tunnels/public deployment. Use Vite proxy; if CORS needed, allow exact local origins only, not wildcard. |
-| Size limits | Enforce total request cap at ingress/ASGI before multipart buffering and per-file cap while reading; 5 MiB JPEG/PNG, 25 MiB MP4 plus bounded multipart overhead. Do not trust Content-Length alone. |
-| Media validation | Allowlist formats, inspect signatures and decode with maintained libraries; reject corrupt/empty files, mismatched types, image >16 MP, video >30 s or unverifiable duration. Bound dimensions, decode work and concurrency; fail closed. |
+| Size limits | Enforce total request cap at ingress/ASGI before multipart buffering and per-file cap while reading; 5 MiB JPEG/PNG, 25 MiB MP4 plus 64 KiB multipart overhead allowance. Do not trust Content-Length alone. |
+| Media validation | Allowlist formats, inspect signatures and decode with maintained libraries; reject corrupt/empty files, mismatched types, image >16 million pixels, video >30 s, video >4096×4096 (or >16 million pixels), or unverifiable duration. Bound video probing to 5 frames; fail closed. MP4 `ftyp` header inspection, OpenCV metadata validation, and 5-frame probing do not establish full video integrity; stronger decoder isolation and full validation are required before production deployment. |
 | File handling | Ignore user filenames for filesystem paths; use generated temp names if necessary, close handles and delete in finally including on errors. No permanent uploads, base64 media in logs, or public file serving. |
 | Credentials | Backend environment only; `.env` ignored, `.env.example` placeholders. Never use VITE_ secrets. Rotate compromised keys with provider. |
 | Network | No outbound calls in mock. Live stub disabled; future fixed HTTPS provider endpoint, certificate verification, timeouts and bounded retries; no redirects to arbitrary hosts. |

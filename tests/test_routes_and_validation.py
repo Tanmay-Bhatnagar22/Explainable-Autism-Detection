@@ -490,10 +490,169 @@ def test_prediction_and_metrics_routes_make_no_outbound_network_calls(
         ).status_code
         == 200
     )
-    assert (
-        client.post(
-            "/api/predict/behavioral",
-            files={"file": ("ok.mp4", _make_mp4_bytes(), "video/mp4")},
-        ).status_code
-        == 200
+    assert client.post(
+        "/api/predict/behavioral",
+        files={"file": ("ok.mp4", _make_mp4_bytes(), "video/mp4")},
+    ).status_code == 200
+
+
+def test_openapi_documents_multipart_upload_and_error_responses() -> None:
+    """OpenAPI schema exposes multipart/form-data binary 'file' upload and error responses."""
+    client = _make_client()
+    openapi_res = client.get("/openapi.json")
+    assert openapi_res.status_code == 200
+    schema = openapi_res.json()
+
+    for path in ("/api/predict/facial", "/api/predict/behavioral"):
+        post_spec = schema["paths"][path]["post"]
+        request_body = post_spec["requestBody"]
+        assert request_body["required"] is True
+        multipart_schema = request_body["content"]["multipart/form-data"]["schema"]
+        assert multipart_schema["required"] == ["file"]
+        assert multipart_schema["properties"]["file"]["type"] == "string"
+        assert multipart_schema["properties"]["file"]["format"] == "binary"
+        for err_status in ("400", "413", "415", "422", "500"):
+            assert err_status in post_spec["responses"]
+
+    docs_res = client.get("/docs")
+    assert docs_res.status_code == 200
+    assert "SwaggerUIBundle" in docs_res.text
+
+
+def test_video_exceeding_resolution_limit_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Videos exceeding 4096x4096 or 16 MP fail with 422 VIDEO_DIMENSIONS_EXCEEDED."""
+
+    class _HugeVideoCapture:
+        def isOpened(self) -> bool:
+            return True
+
+        def get(self, prop: int) -> float:
+            if prop == cv2.CAP_PROP_FPS:
+                return 10.0
+            if prop == cv2.CAP_PROP_FRAME_COUNT:
+                return 10.0
+            if prop in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT):
+                return 5000.0
+            return 0.0
+
+        def release(self) -> None:
+            return None
+
+    monkeypatch.setattr(upload_validation.cv2, "VideoCapture", lambda _: _HugeVideoCapture())
+    client = _make_client()
+    res = client.post(
+        "/api/predict/behavioral",
+        files={"file": ("huge.mp4", _make_mp4_bytes(), "video/mp4")},
     )
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "VIDEO_DIMENSIONS_EXCEEDED"
+
+
+def test_cors_headers_preserved_on_rejected_uploads() -> None:
+    """Allowed local origin receives CORS header even on 413/415 rejected uploads."""
+    client = _make_client(max_image_size_mb=1)
+    oversized_img = b"\xff\xd8\xff" + b"\x00" * (1024 * 1024 + 128 * 1024)
+
+    res_allowed = client.post(
+        "/api/predict/facial",
+        files={"file": ("big.jpg", oversized_img, "image/jpeg")},
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert res_allowed.status_code == 413
+    assert (
+        res_allowed.headers.get("access-control-allow-origin")
+        == "http://localhost:5173"
+    )
+
+    res_blocked = client.post(
+        "/api/predict/facial",
+        files={"file": ("big.jpg", oversized_img, "image/jpeg")},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert res_blocked.status_code == 413
+    assert "access-control-allow-origin" not in res_blocked.headers
+
+
+def test_absent_content_length_and_cancelled_upload_cleanup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Absent Content-Length enforces 413 and client cancellation cleans up temp files."""
+    import asyncio
+    import json as _json
+
+    settings = Settings(_env_file=None, max_video_size_mb=1)
+    app = create_app(settings=settings)
+    first_chunk = (
+        b"--testboundary\r\n"
+        b'Content-Disposition: form-data; name="file"; filename="big.mp4"\r\n'
+        b"Content-Type: video/mp4\r\n\r\n"
+        + b"\x00" * (256 * 1024)
+    )
+    chunk = b"\x00" * (256 * 1024)
+    chunks = [first_chunk, chunk, chunk, chunk, chunk]
+
+    async def _run_absent_content_length() -> tuple[int, dict[str, object]]:
+        sent_messages: list[dict[str, object]] = []
+        idx = 0
+
+        async def receive() -> dict[str, object]:
+            nonlocal idx
+            if idx < len(chunks):
+                body = chunks[idx]
+                idx += 1
+                return {"type": "http.request", "body": body, "more_body": idx < len(chunks)}
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message: dict[str, object]) -> None:
+            sent_messages.append(message)
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/predict/behavioral",
+            "query_string": b"",
+            "server": ("127.0.0.1", 8000),
+            "headers": [
+                (b"content-type", b"multipart/form-data; boundary=testboundary"),
+            ],
+        }
+        await app(scope, receive, send)
+        return (
+            int(sent_messages[0]["status"]),  # type: ignore[arg-type]
+            _json.loads(sent_messages[1]["body"]),  # type: ignore[arg-type]
+        )
+
+    status, body = asyncio.run(_run_absent_content_length())
+    assert status == 413
+    assert body["error"]["code"] == "PAYLOAD_TOO_LARGE"  # type: ignore[index]
+
+    # Cancellation during video validation cleans up temp file
+    created_paths: list[Path] = []
+    real_mkstemp = tempfile.mkstemp
+
+    def _tracking_mkstemp(*args: object, **kwargs: object) -> tuple[int, str]:
+        fd, name = real_mkstemp(*args, **kwargs)  # type: ignore[arg-type]
+        created_paths.append(Path(name))
+        return fd, name
+
+    valid_mp4 = _make_mp4_bytes(fps=10.0, frame_count=5)
+    monkeypatch.setattr(upload_validation.tempfile, "mkstemp", _tracking_mkstemp)
+
+    def _cancel(*args: object, **kwargs: object) -> None:
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(upload_validation, "_validate_video_file", _cancel)
+
+    client = _make_client()
+    res_cancel = client.post(
+        "/api/predict/behavioral",
+        files={"file": ("cancel.mp4", valid_mp4, "video/mp4")},
+    )
+    assert res_cancel.status_code == 500
+    assert len(created_paths) == 1
+    assert not created_paths[0].exists()
