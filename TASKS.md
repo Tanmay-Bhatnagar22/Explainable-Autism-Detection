@@ -17,9 +17,9 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 - [x] Evidence: pytest output, Swagger or local request results.
 
 ### 3. Frontend foundation (2.5 hours)
-- [ ] Configure Vite proxy, Tailwind, accessible layout/navigation and persistent Demo Mode notice.
-- [ ] Build Home and two independent analysis pages; local image/video previews and upload components.
-- [ ] Connect one vertical slice (facial upload -> backend -> labelled example result).
+- [x] Configure Vite proxy, Tailwind, accessible layout/navigation and persistent Demo Mode notice.
+- [x] Build Home and two independent analysis pages; local image/video previews and upload components.
+- [x] Connect one vertical slice (facial upload -> backend -> labelled example result).
 - [ ] Evidence: frontend build and local smoke test.
 
 ### 4. Buffer (45 min)
@@ -27,15 +27,15 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 
 ## Day 2 — Integration and delivery (~8 hours)
 ### 5. Feature completion (2.5 hours)
-- [ ] Connect behavioral route and six-class score chart.
-- [ ] Add illustrative 16-frame attention chart, accessible text alternative, Grad-CAM unavailable state.
-- [ ] Add Research page with source metrics/test sizes and limitations; About if time allows.
-- [ ] Implement loading, error, reset, cancellation/stale response protection.
+- [x] Connect behavioral route and six-class score chart.
+- [x] Add illustrative 16-frame attention chart, accessible text alternative, Grad-CAM unavailable state.
+- [x] Add Research page with source metrics/test sizes and limitations; About if time allows.
+- [x] Implement loading, error, reset, cancellation/stale response protection.
 
 ### 6. Verification and security (2 hours)
-- [ ] Run backend tests and frontend production build; test both flows with synthetic samples.
-- [ ] Check oversize, corrupt, empty, unsupported, duration/dimension limits and network failure.
-- [ ] Check mock labelling, score sums, no live calls, no persistence, no keys, no identifying data.
+- [x] Run backend tests and frontend production build; test both flows with synthetic samples.
+- [x] Check oversize, corrupt, empty, unsupported, duration/dimension limits and network failure.
+- [x] Check mock labelling, score sums, no live calls, no persistence, no keys, no identifying data.
 - [ ] Check desktop/mobile layouts and keyboard navigation.
 
 ### 7. Delivery (1.5 hours)
@@ -60,3 +60,7 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 | 2026-11-28 | Steps 3.5 & 3.6 (Schemas, fixtures & mock service) | Completed | `backend/schemas/`, `backend/mocks/`, `backend/services/mock_service.py`, `tests/test_schemas.py`, `tests/test_mock_service.py`; `pytest -v` 47 passed |
 | 2026-11-28 | Steps 3.7 & 3.8 (Routes & bounded upload validation) | Completed | `backend/routes/`, `backend/services/upload_validation.py`, `backend/main.py`, `tests/test_routes_and_validation.py`; `pytest -v` 63 passed |
 | 2026-11-28 | Step 3.9 (Final backend integration & verification) | Completed | OpenAPI upload/error metadata, security audit, live `127.0.0.1` HTTP probe, `pip check` clean, `pytest -v` 67 passed |
+| 2026-11-28 | Phase 4 (Frontend foundation, Steps 4.1–4.7) | Completed | React + Vite + Tailwind v4 + Router + API client + layout/placeholder pages; `npm run build` clean, Vite proxy verified, `pytest -q` 67 passed |
+| 2026-11-28 | Phase 5 (Core pages & upload components) | Completed | `HomePage`, `FacialPage`, `BehavioralPage`, `ResearchPage`, `AboutPage`, `MediaUpload`, `useMediaUpload`, `mediaValidation.js`; `npm run build` clean, JS validation checks passed, `pytest -q` 67 passed |
+| 2026-11-28 | Phases 6 & 7 (Results visualization & integration) | Completed (browser UI pending) | `apiClient.js`, `useAnalysisRequest.js`, `useResearchMetrics.js`, Recharts attention & ablation charts, `FacialPage`/`BehavioralPage`/`ResearchPage`/`HomePage` wired; `npm run build` clean, proxy E2E HTTP OK, `pytest -q` 67 passed; live Chrome DevTools unavailable |
+| 2026-11-28 | Phase 8 (Security, privacy & QA) | Automated/HTTP verified; browser UI pending | Fixed `apiClient.js` score/prediction consistency & hook unmount/stale guards; `frontend/tests/frontend.test.mjs` 5 passed; `npm audit` 0 vulns; `pip check` clean; `pytest` 67 passed; live browser checks pending manual QA |
