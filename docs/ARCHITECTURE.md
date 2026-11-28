@@ -1,0 +1,47 @@
+# Architecture
+
+Status: proposed; mock-first modular monorepo. The original notebook is evidence, not a runtime dependency.
+
+## Stack
+React + Vite (JavaScript), Tailwind CSS, shadcn/ui where useful, Lucide React, Recharts; FastAPI, Pydantic, Uvicorn, python-multipart, Pillow and optional OpenCV headless for bounded media validation; pytest and HTTPX for tests. HTTPX for future live adapter only. No PyTorch, GPU, database or cloud dependency for MVP. Pin versions after installation and keep lockfiles. Use system-compatible current stable dependencies; versions are not verified here.
+
+## Runtime boundaries
+Browser -> local FastAPI -> validation -> mock service -> response schemas -> browser. Research metrics are a static, separately sourced fixture. No request reaches the external model in mock mode. Live service is an explicit unimplemented adapter returning 503 until verified; never silently fall back. Backend listens on loopback by default. Browser uses relative `/api` through Vite dev proxy; production hosting is deferred.
+
+## Proposed layout
+```text
+autism-detection-framework/
+  frontend/
+    src/{components,pages,services}/
+    src/App.jsx
+    package.json
+  backend/
+    main.py
+    config.py
+    routes/
+    schemas/
+    services/{mock_service.py,model_api_service.py,validation.py}
+    mocks/{facial_response.json,behavioral_response.json,research_metrics.json}
+    requirements.txt
+    .env.example
+  tests/
+  notebooks/                 # original notebook only after privacy/license review
+  docs/{PRD.md,ARCHITECTURE.md,API_SPEC.md}
+  AGENTS.md
+  TASKS.md
+  SECURITY.md
+  README.md
+  .gitignore
+```
+
+## Responsibilities
+Frontend owns local object-URL previews (revoke when replaced/unmounted), file picker, responsive UI, explicit mode and error state. Backend owns authoritative validation, typed contract, mode selection and sanitized errors. Mock service returns deterministic fixtures independent of bytes; no labels inferred from filenames, pixels or metadata. Keep metrics separate from mock prediction examples. Avoid passing media to chart components or logging it. Use temporary storage only if validation needs it; always close/delete.
+
+## Source mapping
+Notebook cells 404 and 409 establish class order; 394 and 401 establish architectures and metrics. Facial input RGB 224×224 normalized with ImageNet mean/std, EfficientNet feature 1280 -> embedding 512. Behavioral cells 196/209 and 230/331 show 16 sampled frames at 224×224 -> MobileNet feature width 576 -> two-layer bidirectional LSTM hidden 128 -> temporal softmax attention -> embedding 128 -> two classes. Checkpoints referenced: `/content/facial_classifier_best.pt`, `/content/behavioral_1000_model_best.pt`. Do not assume they exist locally. Cells 366,384–385,398,401–402 support performance displays. Grad-CAM scaffolding at 305–306 is not proof of deployed explanations. No validated fusion output in final results.
+
+## Configuration
+Backend `.env.example`: `MODEL_MODE=mock`, `MODEL_API_URL=`, `MODEL_API_KEY=`, `MAX_IMAGE_BYTES=5242880`, `MAX_VIDEO_BYTES=26214400`, `MAX_VIDEO_SECONDS=30`. Proposed limits (not model constraints). Bind to 127.0.0.1. Reject unknown modes; live mode stays unavailable until approved. Never use `VITE_` for secrets. No outbound URL controlled by user input.
+
+## Future integration gate
+Obtain provider documentation, valid credentials, supported model branches, input formats (especially anonymized/pose vs raw video), authentication, response schema, limits, retention policy and permission for processing. Test authorized samples; verify class order, score semantics and genuine explanation availability. Map external responses to internal schema; do not invent missing fields. Enable live only after privacy/security review and explicit user approval. No real data sent before then.
