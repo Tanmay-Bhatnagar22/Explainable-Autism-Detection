@@ -1,0 +1,132 @@
+"""Focused tests for FastAPI initialization, health, status, CORS, and error handling."""
+
+import socket
+import urllib.request
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.config import Settings
+from backend.main import create_app
+
+
+def _make_client(secret: str | None = None) -> TestClient:
+    settings = Settings(
+        _env_file=None,
+        model_api_key=secret,  # type: ignore[arg-type]
+        model_api_url="https://model.example.invalid/v1" if secret else None,
+    )
+    app = create_app(settings=settings)
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_health_endpoint_exact_contract() -> None:
+    """GET /api/health returns exact API_SPEC payload."""
+    client = _make_client()
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_model_status_endpoint_exact_contract() -> None:
+    """GET /api/models/status returns exact mock-mode capabilities."""
+    client = _make_client()
+    response = client.get("/api/models/status")
+    assert response.status_code == 200
+    assert response.json() == {
+        "mode": "mock",
+        "live_available": False,
+        "facial_available": True,
+        "behavioral_available": True,
+        "gradcam_available": False,
+        "attention_kind": "illustrative",
+    }
+
+
+def test_cors_allows_configured_local_origin_and_blocks_unknown() -> None:
+    """CORS allows configured loopback origins and omits headers for unknown origins."""
+    client = _make_client()
+
+    allowed = client.get(
+        "/api/health",
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert allowed.status_code == 200
+    assert allowed.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+    blocked = client.get(
+        "/api/health",
+        headers={"Origin": "https://untrusted.example"},
+    )
+    assert blocked.status_code == 200
+    assert "access-control-allow-origin" not in blocked.headers
+
+
+def test_not_found_returns_sanitized_error_envelope() -> None:
+    """Unknown routes return the standardized error envelope."""
+    client = _make_client()
+    response = client.get("/api/does-not-exist")
+    assert response.status_code == 404
+    assert response.json() == {
+        "error": {
+            "code": "NOT_FOUND",
+            "message": "Resource not found.",
+        }
+    }
+
+
+def test_unhandled_exception_returns_sanitized_500_without_secrets() -> None:
+    """Unhandled exceptions return sanitized 500 envelope without tracebacks or secrets."""
+    secret = "test-secret-must-not-leak"
+    settings = Settings(
+        _env_file=None,
+        model_api_key=secret,  # type: ignore[arg-type]
+        model_api_url="https://model.example.invalid/v1",
+    )
+    app = create_app(settings=settings)
+
+    @app.get("/api/_test_boom")
+    async def _boom() -> None:
+        raise RuntimeError(f"internal failure with {secret}")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    response = client.get("/api/_test_boom")
+    assert response.status_code == 500
+    assert response.json() == {
+        "error": {
+            "code": "INTERNAL_ERROR",
+            "message": "An unexpected error occurred.",
+        }
+    }
+    assert secret not in response.text
+    assert "Traceback" not in response.text
+
+
+def test_credentials_never_appear_in_status_or_error_responses() -> None:
+    """Configured credentials and URLs never appear in API responses."""
+    secret = "test-secret-never-expose"
+    client = _make_client(secret=secret)
+
+    for path in ("/api/health", "/api/models/status", "/api/unknown"):
+        response = client.get(path)
+        assert secret not in response.text
+        assert "model.example.invalid" not in response.text
+
+
+def test_no_outbound_model_api_requests_occur(monkeypatch: pytest.MonkeyPatch) -> None:
+    """App startup and status endpoints make zero outbound network requests."""
+
+    def _forbid_network(*args: object, **kwargs: object) -> None:
+        raise AssertionError("Outbound network call is forbidden in mock mode")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", _forbid_network)
+    monkeypatch.setattr(
+        httpx.AsyncHTTPTransport, "handle_async_request", _forbid_network
+    )
+    monkeypatch.setattr(urllib.request, "urlopen", _forbid_network)
+    monkeypatch.setattr(socket, "create_connection", _forbid_network)
+
+    client = _make_client()
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/models/status").status_code == 200
