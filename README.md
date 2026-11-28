@@ -1,7 +1,6 @@
 # Explainable Multimodal Deep Learning Framework for Early Autism Detection
 
-**Status: planned local research demonstration — mock mode only.** This repository documentation is prepared from the supplied notebook; implementation, tests and screenshots are not yet complete. Hosted model API credentials are currently unavailable. This is not a diagnostic or screening tool.
-
+**Status: planned local research demonstration — mock mode only.** This repository documentation is prepared from the supplied notebook; implementation, tests and screenshots are not yet complete.
 ## Overview
 The research notebook explores two independent branches: facial emotion classification with EfficientNet-B0 and behavioral ASD/TD classification with MobileNetV3-Small, BiLSTM and temporal attention. The proposed web app demonstrates upload and preview workflows, fixed example scores, illustrative attention and saved research metrics. Mock outputs do not analyze the uploaded media. No combined risk score or validated fusion is provided.
 
