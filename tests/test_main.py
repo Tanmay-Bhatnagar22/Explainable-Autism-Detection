@@ -30,7 +30,32 @@ def test_health_endpoint_exact_contract() -> None:
 
 
 def test_model_status_endpoint_exact_contract() -> None:
-    """GET /api/models/status accurately reports mock mode and unimplemented routes."""
+    """GET /api/models/status accurately reports operational mock routes."""
+    client = _make_client()
+    response = client.get("/api/models/status")
+    assert response.status_code == 200
+    assert response.json() == {
+        "mode": "mock",
+        "live_available": False,
+        "facial_available": True,
+        "behavioral_available": True,
+        "gradcam_available": False,
+        "attention_kind": "illustrative",
+    }
+
+
+def test_model_status_reports_unavailable_when_fixtures_fail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GET /api/models/status sets branch availability False if fixtures fail."""
+    from backend.services.mock_service import MockServiceError
+
+    def _fail() -> None:
+        raise MockServiceError("fixture unavailable")
+
+    monkeypatch.setattr("backend.main.get_facial_mock_response", _fail)
+    monkeypatch.setattr("backend.main.get_behavioral_mock_response", _fail)
+
     client = _make_client()
     response = client.get("/api/models/status")
     assert response.status_code == 200

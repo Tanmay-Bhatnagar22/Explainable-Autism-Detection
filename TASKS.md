@@ -10,10 +10,10 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 - [ ] Evidence: initial commit (if approved), startup commands and results.
 
 ### 2. Backend (2 hours)
-- [ ] Implement typed fixtures and config; mock mode only, live stub unavailable.
-- [ ] Implement health, status, metrics and prediction routes.
-- [ ] Implement bounded upload validation, cleanup, error envelope and loopback configuration.
-- [ ] Test valid/invalid uploads, fixture invariance and absence of outbound calls.
+- [x] Implement typed fixtures and config; mock mode only, live stub unavailable.
+- [x] Implement health, status, metrics and prediction routes.
+- [x] Implement bounded upload validation, cleanup, error envelope and loopback configuration.
+- [x] Test valid/invalid uploads, fixture invariance and absence of outbound calls.
 - [ ] Evidence: pytest output, Swagger or local request results.
 
 ### 3. Frontend foundation (2.5 hours)
@@ -57,3 +57,5 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 | 2026-11-28 | Planning docs | Drafted | Seven Markdown files; implementation not started |
 | 2026-11-28 | Live API | Blocked/deferred | User reports key not functioning |
 | 2026-11-28 | Steps 3.3 & 3.4 (Backend config & FastAPI init) | Completed | `backend/config.py`, `backend/main.py`, `tests/test_config.py`, `tests/test_main.py`; `pytest -v` 30 passed (aligned MiB limits, status flags, and credential-safe errors) |
+| 2026-11-28 | Steps 3.5 & 3.6 (Schemas, fixtures & mock service) | Completed | `backend/schemas/`, `backend/mocks/`, `backend/services/mock_service.py`, `tests/test_schemas.py`, `tests/test_mock_service.py`; `pytest -v` 47 passed |
+| 2026-11-28 | Steps 3.7 & 3.8 (Routes & bounded upload validation) | Completed | `backend/routes/`, `backend/services/upload_validation.py`, `backend/main.py`, `tests/test_routes_and_validation.py`; `pytest -v` 63 passed |

@@ -1,0 +1,33 @@
+{
+  "mode": "mock",
+  "is_simulated": true,
+  "branch": "behavioral",
+  "message": "Fixed example; not derived from uploaded media.",
+  "prediction": "TD",
+  "scores": {
+    "TD": 0.6,
+    "ASD": 0.4
+  },
+  "model_score": 0.6,
+  "explanation": {
+    "kind": "illustrative_attention",
+    "weights": [
+      0.04,
+      0.04,
+      0.05,
+      0.05,
+      0.06,
+      0.07,
+      0.08,
+      0.10,
+      0.09,
+      0.08,
+      0.07,
+      0.06,
+      0.06,
+      0.05,
+      0.05,
+      0.05
+    ]
+  }
+}

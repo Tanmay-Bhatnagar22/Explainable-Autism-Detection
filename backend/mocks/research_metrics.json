@@ -1,0 +1,20 @@
+{
+  "source": "notebook_saved_outputs",
+  "independently_verified": false,
+  "facial": {
+    "test_size": 900,
+    "accuracy": 0.41333333333333333,
+    "macro_f1": 0.2689333403470871
+  },
+  "behavioral": {
+    "test_size": 200,
+    "accuracy": 0.64,
+    "roc_auc": 0.7434895833333334,
+    "asd_recall": 0.4519
+  },
+  "behavioral_no_attention": {
+    "test_size": 200,
+    "accuracy": 0.54,
+    "roc_auc": 0.6612580128205129
+  }
+}
