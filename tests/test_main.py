@@ -30,15 +30,15 @@ def test_health_endpoint_exact_contract() -> None:
 
 
 def test_model_status_endpoint_exact_contract() -> None:
-    """GET /api/models/status returns exact mock-mode capabilities."""
+    """GET /api/models/status accurately reports mock mode and unimplemented routes."""
     client = _make_client()
     response = client.get("/api/models/status")
     assert response.status_code == 200
     assert response.json() == {
         "mode": "mock",
         "live_available": False,
-        "facial_available": True,
-        "behavioral_available": True,
+        "facial_available": False,
+        "behavioral_available": False,
         "gradcam_available": False,
         "attention_kind": "illustrative",
     }
@@ -112,6 +112,25 @@ def test_credentials_never_appear_in_status_or_error_responses() -> None:
         response = client.get(path)
         assert secret not in response.text
         assert "model.example.invalid" not in response.text
+
+
+def test_startup_failure_never_exposes_credentials(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Application startup failure on invalid config does not expose MODEL_API_KEY."""
+    from backend.config import get_settings
+
+    secret = "startup-secret-must-not-leak"
+    monkeypatch.setenv("MODEL_API_KEY", secret)
+    monkeypatch.setenv("MODEL_MODE", "live")
+    get_settings.cache_clear()
+
+    with pytest.raises(Exception) as exc_info:
+        create_app()
+
+    assert secret not in str(exc_info.value)
+    assert secret not in caplog.text
+    get_settings.cache_clear()
 
 
 def test_no_outbound_model_api_requests_occur(monkeypatch: pytest.MonkeyPatch) -> None:

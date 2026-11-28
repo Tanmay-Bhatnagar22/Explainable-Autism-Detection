@@ -1,16 +1,18 @@
 """Application configuration for the Explainable Autism Detection research MVP."""
 
 from functools import lru_cache
+import logging
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent
 ENV_FILE = BACKEND_DIR / ".env"
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_logger = logging.getLogger("autism_detection.config")
 
 
 class Settings(BaseSettings):
@@ -21,6 +23,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
+        hide_input_in_errors=True,
     )
 
     # Application metadata
@@ -46,7 +49,8 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
 
-    # Upload restrictions (aligned with SECURITY.md and docs/API_SPEC.md)
+    # Upload restrictions (aligned with SECURITY.md and docs/API_SPEC.md;
+    # MAX_IMAGE_SIZE_MB and MAX_VIDEO_SIZE_MB are interpreted as MiB)
     max_image_size_mb: int = Field(default=5, ge=1, le=50)
     max_video_size_mb: int = Field(default=25, ge=1, le=100)
     max_video_duration_seconds: int = Field(default=30, ge=1, le=300)
@@ -115,12 +119,12 @@ class Settings(BaseSettings):
     @field_validator("model_api_key", mode="before")
     @classmethod
     def _normalize_model_api_key(cls, value: object) -> object:
-        if value is None:
-            return None
-        if isinstance(value, str):
-            stripped = value.strip()
-            return stripped if stripped else None
-        return value
+        if value is None or isinstance(value, SecretStr):
+            return value
+        if not isinstance(value, str):
+            raise ValueError("MODEL_API_KEY must be a string.")
+        stripped = value.strip()
+        return stripped if stripped else None
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -166,14 +170,25 @@ class Settings(BaseSettings):
 
     @property
     def max_image_bytes(self) -> int:
+        """Maximum allowed image upload size in bytes (MiB-based)."""
         return self.max_image_size_mb * 1024 * 1024
 
     @property
     def max_video_bytes(self) -> int:
+        """Maximum allowed video upload size in bytes (MiB-based)."""
         return self.max_video_size_mb * 1024 * 1024
 
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     """Return cached application settings loaded from backend/.env and environment."""
-    return Settings()
+    try:
+        return Settings()
+    except ValidationError as exc:
+        invalid_fields = [
+            ".".join(str(part) for part in err.get("loc", ())) for err in exc.errors()
+        ]
+        _logger.error("Invalid configuration for fields: %s", invalid_fields)
+        raise RuntimeError(
+            f"Invalid application configuration for fields: {', '.join(invalid_fields)}"
+        ) from None

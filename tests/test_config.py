@@ -101,17 +101,83 @@ def test_non_https_model_api_url_rejected() -> None:
 
 
 def test_api_key_is_masked_in_repr_and_str() -> None:
-    """API credentials must not appear in string representations."""
+    """API credentials must not appear in string or serialized representations."""
     secret = "test-placeholder-secret-value"
     settings = Settings(_env_file=None, model_api_key=secret)  # type: ignore[arg-type]
     assert secret not in repr(settings)
     assert secret not in str(settings)
+    assert secret not in str(settings.model_dump())
+    assert secret not in settings.model_dump_json()
     assert settings.model_api_key is not None
     assert settings.model_api_key.get_secret_value() == secret
 
 
-def test_get_settings_cache_returns_settings() -> None:
+def test_env_example_matches_default_upload_limits_and_mode() -> None:
+    """backend/.env.example values match Settings defaults for mode and upload limits."""
+    env_example = BACKEND_DIR / ".env.example"
+    example_settings = Settings(_env_file=env_example)
+    default_settings = Settings(_env_file=None)
+
+    assert example_settings.model_mode == default_settings.model_mode == "mock"
+    assert example_settings.max_image_size_mb == default_settings.max_image_size_mb == 5
+    assert example_settings.max_video_size_mb == default_settings.max_video_size_mb == 25
+    assert (
+        example_settings.max_video_duration_seconds
+        == default_settings.max_video_duration_seconds
+        == 30
+    )
+    assert example_settings.max_image_bytes == 5 * 1024 * 1024
+    assert example_settings.max_video_bytes == 25 * 1024 * 1024
+
+
+def test_upload_limit_env_vars_override_and_compute_mib_bytes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MAX_IMAGE_SIZE_MB, MAX_VIDEO_SIZE_MB, and MAX_VIDEO_DURATION_SECONDS load and scale as MiB."""
+    monkeypatch.setenv("MAX_IMAGE_SIZE_MB", "4")
+    monkeypatch.setenv("MAX_VIDEO_SIZE_MB", "12")
+    monkeypatch.setenv("MAX_VIDEO_DURATION_SECONDS", "20")
+
+    settings = Settings(_env_file=None)
+    assert settings.max_image_size_mb == 4
+    assert settings.max_video_size_mb == 12
+    assert settings.max_video_duration_seconds == 20
+    assert settings.max_image_bytes == 4 * 1024 * 1024
+    assert settings.max_video_bytes == 12 * 1024 * 1024
+
+
+def test_validation_errors_never_expose_api_key(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Configuration failures and get_settings() logs never leak MODEL_API_KEY."""
+    secret = "super-secret-do-not-leak-in-errors"
+    monkeypatch.setenv("MODEL_API_KEY", secret)
+    monkeypatch.setenv("MODEL_MODE", "live")
+    get_settings.cache_clear()
+
+    with pytest.raises(RuntimeError) as exc_info:
+        get_settings()
+
+    assert secret not in str(exc_info.value)
+    assert exc_info.value.__cause__ is None
+    assert secret not in caplog.text
+
+    monkeypatch.delenv("MODEL_MODE", raising=False)
+    monkeypatch.delenv("MODEL_API_KEY", raising=False)
+
+    with pytest.raises(ValidationError) as key_exc_info:
+        Settings(_env_file=None, model_api_key=12345)  # type: ignore[arg-type]
+
+    assert "12345" not in str(key_exc_info.value)
+    assert "12345" not in repr(key_exc_info.value.errors(include_input=False))
+
+    get_settings.cache_clear()
+
+
+def test_get_settings_cache_returns_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """get_settings returns a valid Settings instance."""
+    monkeypatch.delenv("MODEL_MODE", raising=False)
+    monkeypatch.delenv("MODEL_API_KEY", raising=False)
     get_settings.cache_clear()
     settings = get_settings()
     assert isinstance(settings, Settings)

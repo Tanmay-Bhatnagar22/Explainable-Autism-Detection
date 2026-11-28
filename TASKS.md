@@ -56,4 +56,4 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 |---|---|---|---|
 | 2026-11-28 | Planning docs | Drafted | Seven Markdown files; implementation not started |
 | 2026-11-28 | Live API | Blocked/deferred | User reports key not functioning |
-| 2026-11-28 | Steps 3.3 & 3.4 (Backend config & FastAPI init) | Completed | `backend/config.py`, `backend/main.py`, `tests/test_config.py`, `tests/test_main.py`; `pytest -v` 26 passed |
+| 2026-11-28 | Steps 3.3 & 3.4 (Backend config & FastAPI init) | Completed | `backend/config.py`, `backend/main.py`, `tests/test_config.py`, `tests/test_main.py`; `pytest -v` 30 passed (aligned MiB limits, status flags, and credential-safe errors) |

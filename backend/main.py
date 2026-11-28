@@ -46,6 +46,14 @@ class HealthResponse(BaseModel):
 
 
 class ModelStatusResponse(BaseModel):
+    """Model mode and demo route capability flags.
+
+    In mock mode, `facial_available` and `behavioral_available` report whether the
+    corresponding mock prediction routes/services are operational—never that real
+    trained models are loaded. `live_available` and `gradcam_available` remain
+    False until verified live integration is implemented and approved.
+    """
+
     mode: Literal["mock"]
     live_available: bool
     facial_available: bool
@@ -136,12 +144,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tags=["system"],
     )
     async def model_status() -> ModelStatusResponse:
-        """Return current model mode and demo route capabilities (mock mode only)."""
+        """Return current model mode and demo route availability (mock mode only)."""
         return ModelStatusResponse(
             mode=app_settings.model_mode,
             live_available=False,
-            facial_available=True,
-            behavioral_available=True,
+            facial_available=False,
+            behavioral_available=False,
             gradcam_available=False,
             attention_kind="illustrative",
         )
