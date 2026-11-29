@@ -1,6 +1,6 @@
 """Prediction routes for facial emotion and behavioral mock demonstrations."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
 try:
     from backend.config import Settings
@@ -76,6 +76,14 @@ _UPLOAD_ERROR_RESPONSES = {
 async def predict_facial(request: Request) -> FacialAnalysisResponse:
     """Validate uploaded JPEG/PNG image and return fixed facial demonstration output."""
     settings: Settings = request.app.state.settings
+    if not settings.uploads_allowed:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "UPLOADS_DISABLED",
+                "message": "Arbitrary media uploads are disabled in hosted demonstration mode.",
+            },
+        )
     async with single_upload_file(request) as upload:
         await validate_image_upload(upload, settings)
     return get_facial_mock_response()
@@ -90,6 +98,14 @@ async def predict_facial(request: Request) -> FacialAnalysisResponse:
 async def predict_behavioral(request: Request) -> BehavioralAnalysisResponse:
     """Validate uploaded MP4 video and return fixed behavioral demonstration output."""
     settings: Settings = request.app.state.settings
+    if not settings.uploads_allowed:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "UPLOADS_DISABLED",
+                "message": "Arbitrary media uploads are disabled in hosted demonstration mode.",
+            },
+        )
     async with single_upload_file(request) as upload:
         await validate_video_upload(upload, settings)
     return get_behavioral_mock_response()

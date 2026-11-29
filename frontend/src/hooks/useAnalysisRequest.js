@@ -37,8 +37,8 @@ export function useAnalysisRequest(submitFn) {
   }, []);
 
   const run = useCallback(
-    async (file) => {
-      if (!file || inFlightRef.current) {
+    async (arg) => {
+      if (inFlightRef.current) {
         return null;
       }
 
@@ -53,7 +53,10 @@ export function useAnalysisRequest(submitFn) {
       setIsNetworkError(false);
 
       try {
-        const data = await submitFn(file, { signal: controller.signal });
+        const data =
+          arg !== undefined
+            ? await submitFn(arg, { signal: controller.signal })
+            : await submitFn({ signal: controller.signal });
         if (!mountedRef.current || requestIdRef.current !== currentId) {
           return null;
         }

@@ -182,3 +182,135 @@ def test_get_settings_cache_returns_settings(monkeypatch: pytest.MonkeyPatch) ->
     settings = get_settings()
     assert isinstance(settings, Settings)
     assert settings.model_mode == "mock"
+
+
+@pytest.mark.parametrize("env_name", ["hosted", "HOSTED", "production"])
+def test_hosted_profile_defaults_and_limits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, env_name: str
+) -> None:
+    """Hosted profile binds 0.0.0.0, disables debug, enforces mock, and defaults to same-origin CORS."""
+    for key in (
+        "HOST",
+        "PORT",
+        "DEBUG",
+        "MODEL_MODE",
+        "MODEL_API_URL",
+        "MODEL_API_KEY",
+        "CORS_ORIGINS",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    settings = Settings(_env_file=None, app_env=env_name)  # type: ignore[arg-type]
+
+    assert settings.app_env == env_name.lower()
+    assert settings.host == "0.0.0.0"
+    assert settings.port == 8000
+    assert settings.debug is False
+    assert settings.model_mode == "mock"
+    assert settings.cors_origins == []
+    assert settings.max_image_size_mb == 5
+    assert settings.max_video_size_mb == 25
+    assert settings.max_video_duration_seconds == 30
+
+
+def test_hosted_profile_supports_dynamic_port_and_explicit_https_cors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Hosted profile accepts Render's dynamic PORT and explicit https:// CORS origins."""
+    monkeypatch.setenv("APP_ENV", "hosted")
+    monkeypatch.setenv("PORT", "10000")
+    monkeypatch.setenv("CORS_ORIGINS", "https://autism-demo.onrender.com")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.app_env == "hosted"
+    assert settings.host == "0.0.0.0"
+    assert settings.port == 10000
+    assert settings.cors_origins == ["https://autism-demo.onrender.com"]
+
+
+@pytest.mark.parametrize("bad_port", ["0", "-1", "65536", "notaport", "", True])
+def test_invalid_port_rejected(bad_port: object) -> None:
+    """Out-of-range, empty, boolean, or non-integer PORT values are rejected."""
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, app_env="hosted", port=bad_port)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("env_name", ["hosted", "production"])
+def test_hosted_debug_mode_rejected(env_name: str) -> None:
+    """DEBUG=true is rejected in hosted/production profiles."""
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, app_env=env_name, debug=True)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("env_name", ["hosted", "production"])
+@pytest.mark.parametrize("mode", ["live", "LIVE", "unknown", ""])
+def test_hosted_mock_only_enforced(env_name: str, mode: str) -> None:
+    """Hosted profiles reject live or unknown MODEL_MODE values."""
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, app_env=env_name, model_mode=mode)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("env_name", ["hosted", "production"])
+def test_hosted_rejects_external_model_api_settings_without_leaking_secret(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, env_name: str
+) -> None:
+    """Hosted profiles reject MODEL_API_URL and MODEL_API_KEY without leaking credentials."""
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            app_env=env_name,  # type: ignore[arg-type]
+            model_api_url="https://model.example.invalid/v1",
+        )
+
+    secret = "hosted-secret-must-never-leak"
+    monkeypatch.setenv("APP_ENV", env_name)
+    monkeypatch.setenv("MODEL_API_KEY", secret)
+    get_settings.cache_clear()
+
+    with pytest.raises(RuntimeError) as exc_info:
+        get_settings()
+
+    assert secret not in str(exc_info.value)
+    assert secret not in caplog.text
+    get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "bad_host",
+    ["192.168.1.10", "example.com", ""],
+)
+def test_hosted_rejects_arbitrary_non_bind_hosts(bad_host: str) -> None:
+    """Hosted profile rejects arbitrary hostnames/IPs outside 0.0.0.0 and loopback."""
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, app_env="hosted", host=bad_host)
+
+
+@pytest.mark.parametrize(
+    "origins",
+    [
+        "*",
+        "https://*.onrender.com",
+        "http://localhost:5173",
+        "http://autism-demo.onrender.com",
+        "https://autism-demo.onrender.com/app",
+        "",
+    ],
+)
+def test_hosted_invalid_cors_origins_rejected(origins: str) -> None:
+    """Hosted profile rejects wildcards, non-HTTPS origins, paths, and empty CORS_ORIGINS."""
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, app_env="hosted", cors_origins=origins)  # type: ignore[arg-type]
+
+
+def test_local_backward_compatibility_rejects_hosted_only_values() -> None:
+    """Local development defaults remain strict: 0.0.0.0 and remote CORS remain rejected."""
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, app_env="development", host="0.0.0.0")
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            app_env="development",
+            cors_origins="https://autism-demo.onrender.com",  # type: ignore[arg-type]
+        )

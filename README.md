@@ -9,7 +9,7 @@ This prototype demonstrates the end-to-end local workflow of an explainable deep
 - **Independent Branches**: No validated multimodal fusion model or combined autism risk score is implemented.
 
 ## Key Features
-- **Local-First Mock Mode**: Deterministic JSON fixtures served by FastAPI (`mode: "mock"`, `is_simulated: true`), clearly labelled as fixed examples not derived from uploaded media.
+- **Hosted Demonstration Mode (Steps 10.6–10.7)**: When `APP_ENV=hosted` or `production`, FastAPI serves the compiled `frontend/dist` SPA directly with security headers, blocks arbitrary media uploads to `/api/predict/*` before multipart parsing (`403 UPLOADS_DISABLED`), and serves built-in synthetic demonstration workflows via bodyless `/api/demo/*` endpoints. A root `Dockerfile` and `.dockerignore` prepare single-container deployment (remote Render Docker build pending).
 - **Authoritative Bounded Upload Validation**: ASGI request-body caps (`64 KiB` multipart overhead), chunked reading, magic-byte/container inspection, Pillow decoding (JPEG/PNG), and OpenCV metadata/5-frame probing (MP4) with automatic temporary-file cleanup.
 - **Interactive React + Vite Frontend**: Responsive light-theme UI with persistent Demo Mode banner, research disclaimers, drag-and-drop local image/video previews (object URLs revoked on change/unmount), six-class emotion bars, 16-frame illustrative temporal attention Recharts bar chart, and saved notebook metrics with ablation comparison.
 - **Explainability Boundaries**: Grad-CAM is explicitly marked unavailable in Demo Mode (no fabricated heatmaps); temporal attention weights are explicitly marked illustrative and unrelated to events in uploaded videos.
