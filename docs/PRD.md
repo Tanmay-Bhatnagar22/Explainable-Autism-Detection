@@ -1,6 +1,6 @@
 # Product requirements — Explainable Multimodal Deep Learning Framework for Early Autism Detection
 
-Version: 0.1 | Target: 28–29 November 2026 | Status: proposed MVP
+Version: 0.1 | Target: 28–29 November 2026 | Status: implemented local mock-first MVP
 
 ## Purpose and boundaries
 Build a local-first, responsive research demonstration around the supplied notebook. The current API key is not working and no checkpoints are available; the MVP must run entirely offline with respect to model inference. It is not a screening or diagnostic service. Mock outputs are fixed examples, unrelated to the uploaded media. Use synthetic or authorized non-identifying samples only.

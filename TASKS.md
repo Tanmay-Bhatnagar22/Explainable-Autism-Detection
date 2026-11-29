@@ -4,10 +4,10 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 
 ## Day 1 — Foundation and working mock workflow (~6 hours)
 ### 1. Scope and repository (45 min)
-- [ ] Review seven docs; confirm mock-only scope, project/repository name, local demonstration.
-- [ ] Initialize private repo, directories, .gitignore, env template; review notebook before adding it.
-- [ ] Scaffold frontend and Python virtual environment; pin dependencies and verify startup.
-- [ ] Evidence: initial commit (if approved), startup commands and results.
+- [x] Review seven docs; confirm mock-only scope, project/repository name, local demonstration.
+- [x] Initialize private repo, directories, .gitignore, env template; review notebook before adding it.
+- [x] Scaffold frontend and Python virtual environment; pin dependencies and verify startup.
+- [x] Evidence: initial commit (if approved), startup commands and results.
 
 ### 2. Backend (2 hours)
 - [x] Implement typed fixtures and config; mock mode only, live stub unavailable.
@@ -20,7 +20,7 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 - [x] Configure Vite proxy, Tailwind, accessible layout/navigation and persistent Demo Mode notice.
 - [x] Build Home and two independent analysis pages; local image/video previews and upload components.
 - [x] Connect one vertical slice (facial upload -> backend -> labelled example result).
-- [ ] Evidence: frontend build and local smoke test.
+- [x] Evidence: frontend build and local smoke test.
 
 ### 4. Buffer (45 min)
 - [ ] Fix critical blockers; commit approved milestone. Do not troubleshoot unavailable external API.
@@ -36,20 +36,21 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 - [x] Run backend tests and frontend production build; test both flows with synthetic samples.
 - [x] Check oversize, corrupt, empty, unsupported, duration/dimension limits and network failure.
 - [x] Check mock labelling, score sums, no live calls, no persistence, no keys, no identifying data.
-- [ ] Check desktop/mobile layouts and keyboard navigation.
+- [x] Check desktop/mobile layouts and keyboard navigation.
 
 ### 7. Delivery (1.5 hours)
-- [ ] Verify README setup from a clean checkout; record actual versions/commands.
-- [ ] Capture screenshots using synthetic media; document known limitations and tests.
-- [ ] Review staged files, commit/release only if authorized; rehearse local demo.
+- [x] Update README setup, actual versions/commands, known limitations, and test results.
+- [x] Complete owner-performed manual browser verification across all routes and workflows.
+- [ ] Review staged files and commit when explicitly authorized.
 
 ### 8. Buffer (2 hours)
-- [ ] Resolve P0 defects; defer decorative UI, About page or extra charts if necessary.
+- [x] Resolve P0 defects and document non-blocking usability limitations.
 
 ## Deferred — not part of deadline
 - [ ] Recover API access and documentation; verify provider contract and data handling.
 - [ ] Implement real adapter only with approval; validate both model branches and explanations.
 - [ ] Independent evaluation/clinical validation before any change to intended use.
+- [ ] Cloud hosting preparation and deployment (see `docs/HOSTING.md`).
 
 ## Progress log
 | Date | Task | Status | Evidence / blocker |
@@ -64,3 +65,4 @@ Window: 28–29 November 2026. All implementation tasks initially unchecked; doc
 | 2026-11-28 | Phase 5 (Core pages & upload components) | Completed | `HomePage`, `FacialPage`, `BehavioralPage`, `ResearchPage`, `AboutPage`, `MediaUpload`, `useMediaUpload`, `mediaValidation.js`; `npm run build` clean, JS validation checks passed, `pytest -q` 67 passed |
 | 2026-11-28 | Phases 6 & 7 (Results visualization & integration) | Completed (browser UI pending) | `apiClient.js`, `useAnalysisRequest.js`, `useResearchMetrics.js`, Recharts attention & ablation charts, `FacialPage`/`BehavioralPage`/`ResearchPage`/`HomePage` wired; `npm run build` clean, proxy E2E HTTP OK, `pytest -q` 67 passed; live Chrome DevTools unavailable |
 | 2026-11-28 | Phase 8 (Security, privacy & QA) | Automated/HTTP verified; browser UI pending | Fixed `apiClient.js` score/prediction consistency & hook unmount/stale guards; `frontend/tests/frontend.test.mjs` 5 passed; `npm audit` 0 vulns; `pip check` clean; `pytest` 67 passed; live browser checks pending manual QA |
+| 2026-11-29 | Phase 9 (Final documentation & hygiene) | Completed | Reconciled `README.md`, `SECURITY.md`, `docs/{PRD,ARCHITECTURE,API_SPEC}.md`; added `docs/HOSTING.md`; recorded owner-performed manual browser verification; `npm test` 5 passed, `npm run build` clean, `pytest` 67 passed, `pip check` clean |

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: proposed; mock-first modular monorepo. The original notebook is evidence, not a runtime dependency.
+Status: implemented local mock-first modular monorepo (Phases 1–8). The original notebook is evidence, not a runtime dependency.
 
 ## Stack
 React + Vite (JavaScript), Tailwind CSS, shadcn/ui where useful, Lucide React, Recharts; FastAPI, Pydantic, Uvicorn, python-multipart, Pillow and optional OpenCV headless for bounded media validation; pytest and HTTPX for tests. HTTPX for future live adapter only. No PyTorch, GPU, database or cloud dependency for MVP. Pin versions after installation and keep lockfiles. Use system-compatible current stable dependencies; versions are not verified here.
@@ -8,25 +8,36 @@ React + Vite (JavaScript), Tailwind CSS, shadcn/ui where useful, Lucide React, R
 ## Runtime boundaries
 Browser -> local FastAPI -> validation -> mock service -> response schemas -> browser. Research metrics are a static, separately sourced fixture. No request reaches the external model in mock mode. Live service is an explicit unimplemented adapter returning 503 until verified; never silently fall back. Backend listens on loopback by default. Browser uses relative `/api` through Vite dev proxy; production hosting is deferred.
 
-## Proposed layout
+## Implemented layout
 ```text
-autism-detection-framework/
+Explainable-Autism-Detection/
   frontend/
-    src/{components,pages,services}/
-    src/App.jsx
+    src/
+      components/{common,results,ui,upload}/
+      hooks/{useAnalysisRequest.js,useBackendStatus.js,useMediaUpload.js,useResearchMetrics.js}
+      layouts/AppLayout.jsx
+      lib/{mediaValidation.js,utils.js}
+      pages/{AboutPage.jsx,BehavioralPage.jsx,FacialPage.jsx,HomePage.jsx,NotFoundPage.jsx,ResearchPage.jsx}
+      services/apiClient.js
+      App.jsx
+      index.css
+      main.jsx
+    tests/frontend.test.mjs
+    index.html
     package.json
+    package-lock.json
+    vite.config.js
   backend/
     main.py
     config.py
-    routes/
-    schemas/
-    services/{mock_service.py,model_api_service.py,validation.py}
+    routes/{metrics.py,predict.py}
+    schemas/{analysis.py,common.py,metrics.py}
+    services/{mock_service.py,upload_validation.py}
     mocks/{facial_response.json,behavioral_response.json,research_metrics.json}
     requirements.txt
     .env.example
-  tests/
-  notebooks/                 # original notebook only after privacy/license review
-  docs/{PRD.md,ARCHITECTURE.md,API_SPEC.md}
+  tests/{test_config.py,test_main.py,test_mock_service.py,test_routes_and_validation.py,test_schemas.py}
+  docs/{PRD.md,ARCHITECTURE.md,API_SPEC.md,HOSTING.md}
   AGENTS.md
   TASKS.md
   SECURITY.md

@@ -1,6 +1,6 @@
 # Internal API specification
 
-Version 0.1; proposed contract for local MVP, NOT documentation of the unavailable external API. Base `/api`; JSON responses, multipart uploads. No authentication needed for loopback-only demo. All score values are unit fractions, not percentages.
+Version 0.1; implemented contract for local MVP, NOT documentation of the unavailable external API. Base `/api`; JSON responses, multipart uploads. No authentication needed for loopback-only demo. All score values are unit fractions, not percentages.
 
 | Method | Path | Success | Purpose |
 |---|---|---|---|
@@ -10,10 +10,10 @@ Version 0.1; proposed contract for local MVP, NOT documentation of the unavailab
 | POST | /api/predict/behavioral | 200 | Fixed behavioral example after validation |
 | GET | /api/metrics | 200 | Saved notebook evaluation |
 
-Health: `{"status":"ok"}`. Status in MVP: `{"mode":"mock","live_available":false,"facial_available":true,"behavioral_available":true,"gradcam_available":false,"attention_kind":"illustrative"}`. Here available means demo route available, not a trained model.
+Health: `{"status":"ok"}`. Status in MVP: `{"mode":"mock","live_available":false,"facial_available":true,"behavioral_available":true,"gradcam_available":false,"attention_kind":"illustrative"}`. Here available means the respective demo route and validated mock fixture are operational (not a trained model); if a fixture fails validation, its flag reports `false`.
 
 ## Uploads
-One multipart field `file`; JPEG/PNG max 5 MiB and 16 megapixels; MP4 max 25 MiB and 30 seconds. Validate actual decoded format, duration and bounds server-side, not just declared MIME. Reject unsupported/unverifiable files; never interpret arbitrary raw video as supported by live model. Use fixed fixtures after validation. No upload ID or stored media URL. Preview stays local. Do not upload real children's media.
+One multipart field `file` (extra fields or multiple files are rejected with `422`). JPEG/PNG max 5 MiB and 16 million pixels; MP4 max 25 MiB, 30 seconds, `4096×4096` (and 16 million pixels), plus `64 KiB` ASGI multipart overhead allowance. Validate actual decoded format, duration, and bounds server-side (`5`-frame OpenCV probe for MP4), not just declared MIME. Reject unsupported/unverifiable files; never interpret arbitrary raw video as supported by live model. Use fixed fixtures after validation. No upload ID or stored media URL. Preview stays local. Do not upload real children's media.
 
 ## Facial response (illustrative fixture)
 ```json
