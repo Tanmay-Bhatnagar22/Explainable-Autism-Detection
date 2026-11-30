@@ -4,11 +4,15 @@ import test from "node:test";
 import {
   ApiClientError,
   apiRequest,
+  fetchModelStatus,
   predictBehavioral,
   predictFacial,
+  runBehavioralDemo,
+  runFacialDemo,
   validateBehavioralResponse,
   validateFacialResponse,
   validateMetricsResponse,
+  validateModelStatusResponse,
 } from "../src/services/apiClient.js";
 import {
   validateImageDimensions,
@@ -272,4 +276,74 @@ test("client-side mediaValidation enforces image and video bounds", () => {
   assert.equal(validateVideoMetadata({ duration: 30, width: 1920, height: 1080 }).ok, true);
   assert.equal(validateVideoMetadata({ duration: 30.1, width: 1920, height: 1080 }).ok, false);
   assert.equal(validateVideoMetadata({ duration: 5, width: 4097, height: 1080 }).ok, false);
+});
+
+test("capability response validation accepts valid payloads and fails closed on invalid ones", async () => {
+  const validHosted = {
+    mode: "mock",
+    live_available: false,
+    facial_available: true,
+    behavioral_available: true,
+    gradcam_available: false,
+    attention_kind: "illustrative",
+    uploads_allowed: false,
+    sample_demo_available: true,
+  };
+  assert.equal(validateModelStatusResponse(validHosted).uploads_allowed, false);
+
+  assert.throws(() =>
+    validateModelStatusResponse({ ...validHosted, mode: "live" })
+  );
+  assert.throws(() =>
+    validateModelStatusResponse({ ...validHosted, uploads_allowed: "false" })
+  );
+  assert.throws(() =>
+    validateModelStatusResponse({ ...validHosted, attention_kind: "gradcam" })
+  );
+
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ mode: "mock" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    await assert.rejects(
+      () => fetchModelStatus(),
+      (err) => err instanceof ApiClientError && err.code === "INVALID_RESPONSE"
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("hosted demonstration requests use bodyless POST /api/demo/* without FormData", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    const calls = [];
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, init });
+      const payload = url.includes("facial")
+        ? validFacialPayload()
+        : validBehavioralPayload();
+      return new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    const facial = await runFacialDemo();
+    assert.equal(facial.prediction, "joy");
+    assert.equal(calls[0].url, "/api/demo/facial");
+    assert.equal(calls[0].init.method, "POST");
+    assert.equal(calls[0].init.body, undefined);
+
+    const behavioral = await runBehavioralDemo();
+    assert.equal(behavioral.prediction, "TD");
+    assert.equal(calls[1].url, "/api/demo/behavioral");
+    assert.equal(calls[1].init.method, "POST");
+    assert.equal(calls[1].init.body, undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

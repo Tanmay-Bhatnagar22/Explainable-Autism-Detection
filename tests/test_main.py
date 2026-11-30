@@ -41,6 +41,8 @@ def test_model_status_endpoint_exact_contract() -> None:
         "behavioral_available": True,
         "gradcam_available": False,
         "attention_kind": "illustrative",
+        "uploads_allowed": True,
+        "sample_demo_available": True,
     }
 
 
@@ -66,6 +68,8 @@ def test_model_status_reports_unavailable_when_fixtures_fail(
         "behavioral_available": False,
         "gradcam_available": False,
         "attention_kind": "illustrative",
+        "uploads_allowed": True,
+        "sample_demo_available": False,
     }
 
 
@@ -174,3 +178,47 @@ def test_no_outbound_model_api_requests_occur(monkeypatch: pytest.MonkeyPatch) -
     client = _make_client()
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/models/status").status_code == 200
+
+
+def test_hosted_app_same_origin_and_explicit_https_cors(tmp_path) -> None:
+    """Hosted profile runs mock-only endpoints with same-origin default or explicit HTTPS CORS."""
+    dist_dir = tmp_path / "dist"
+    dist_dir.mkdir()
+    (dist_dir / "index.html").write_text("<html><body>Demo</body></html>", encoding="utf-8")
+
+    same_origin_settings = Settings(
+        _env_file=None, app_env="hosted", port=10000, frontend_dist_dir=dist_dir
+    )
+    same_origin_client = TestClient(
+        create_app(settings=same_origin_settings), raise_server_exceptions=False
+    )
+    assert same_origin_client.get("/api/health").json() == {"status": "ok"}
+    assert same_origin_client.get("/api/models/status").json()["mode"] == "mock"
+
+    cross_origin_resp = same_origin_client.get(
+        "/api/health", headers={"Origin": "https://other.example"}
+    )
+    assert cross_origin_resp.status_code == 200
+    assert "access-control-allow-origin" not in cross_origin_resp.headers
+
+    explicit_cors_settings = Settings(
+        _env_file=None,
+        app_env="hosted",
+        port=10000,
+        cors_origins="https://autism-demo.onrender.com",  # type: ignore[arg-type]
+        frontend_dist_dir=dist_dir,
+    )
+    explicit_client = TestClient(
+        create_app(settings=explicit_cors_settings), raise_server_exceptions=False
+    )
+    allowed = explicit_client.get(
+        "/api/health", headers={"Origin": "https://autism-demo.onrender.com"}
+    )
+    assert (
+        allowed.headers.get("access-control-allow-origin")
+        == "https://autism-demo.onrender.com"
+    )
+    blocked = explicit_client.get(
+        "/api/health", headers={"Origin": "https://untrusted.example"}
+    )
+    assert "access-control-allow-origin" not in blocked.headers

@@ -34,7 +34,14 @@ export function BackendAvailabilityIndicator({ status, available, branchLabel })
   );
 }
 
-export function AnalysisStatePanel({ state, errorMessage, emptyTitle, emptyDescription, children }) {
+export function AnalysisStatePanel({
+  state,
+  errorMessage,
+  emptyTitle,
+  emptyDescription,
+  loadingMessage = "Validating media…",
+  children,
+}) {
   if (state === "loading") {
     return (
       <div
@@ -43,7 +50,7 @@ export function AnalysisStatePanel({ state, errorMessage, emptyTitle, emptyDescr
         className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-8 text-center"
       >
         <Loader2 className="h-6 w-6 animate-spin text-[#0F766E]" aria-hidden="true" />
-        <p className="text-sm font-medium text-[#0F172A]">Validating media…</p>
+        <p className="text-sm font-medium text-[#0F172A]">{loadingMessage}</p>
       </div>
     );
   }

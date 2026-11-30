@@ -162,6 +162,40 @@ export function validateBehavioralResponse(data) {
   return data;
 }
 
+export function validateModelStatusResponse(data) {
+  if (!data || typeof data !== "object") {
+    throw new ApiClientError("Malformed backend capability response.", {
+      code: "INVALID_RESPONSE",
+    });
+  }
+  if (data.mode !== "mock") {
+    throw new ApiClientError("Unsupported backend mode in capability response.", {
+      code: "UNSUPPORTED_MODE",
+    });
+  }
+  const requiredBooleans = [
+    "live_available",
+    "facial_available",
+    "behavioral_available",
+    "gradcam_available",
+    "uploads_allowed",
+    "sample_demo_available",
+  ];
+  for (const field of requiredBooleans) {
+    if (typeof data[field] !== "boolean") {
+      throw new ApiClientError(`Invalid capability flag '${field}'.`, {
+        code: "INVALID_RESPONSE",
+      });
+    }
+  }
+  if (data.attention_kind !== "illustrative") {
+    throw new ApiClientError("Unexpected attention_kind in capability response.", {
+      code: "INVALID_RESPONSE",
+    });
+  }
+  return data;
+}
+
 export function validateMetricsResponse(data) {
   if (!data || typeof data !== "object") {
     throw new ApiClientError("Malformed metrics response.", { code: "INVALID_RESPONSE" });
@@ -281,7 +315,7 @@ export async function apiRequest(
       });
     }
     throw new ApiClientError(
-      "Unable to reach the local backend service. Verify that FastAPI is running on 127.0.0.1:8000.",
+      "Unable to reach the backend service. Please verify the API server is running and try again.",
       {
         code: "BACKEND_UNAVAILABLE",
         isNetworkError: true,
@@ -300,7 +334,24 @@ export async function fetchHealth(options = {}) {
 }
 
 export async function fetchModelStatus(options = {}) {
-  return apiRequest("/api/models/status", { method: "GET", ...options });
+  const data = await apiRequest("/api/models/status", { method: "GET", ...options });
+  return validateModelStatusResponse(data);
+}
+
+export async function runFacialDemo(options = {}) {
+  const data = await apiRequest("/api/demo/facial", {
+    method: "POST",
+    ...options,
+  });
+  return validateFacialResponse(data);
+}
+
+export async function runBehavioralDemo(options = {}) {
+  const data = await apiRequest("/api/demo/behavioral", {
+    method: "POST",
+    ...options,
+  });
+  return validateBehavioralResponse(data);
 }
 
 export async function fetchMetrics(options = {}) {

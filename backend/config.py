@@ -6,12 +6,16 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent
+REPO_ROOT = BACKEND_DIR.parent
+DEFAULT_FRONTEND_DIST_DIR = REPO_ROOT / "frontend" / "dist"
 ENV_FILE = BACKEND_DIR / ".env"
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+HOSTED_ENVS = frozenset({"hosted", "production"})
+HOSTED_HOSTS = LOOPBACK_HOSTS | {"0.0.0.0"}
 _logger = logging.getLogger("autism_detection.config")
 
 
@@ -29,10 +33,10 @@ class Settings(BaseSettings):
     # Application metadata
     app_name: str = Field(default="Explainable Autism Detection", min_length=1)
     app_version: str = Field(default="0.1.0", min_length=1)
-    app_env: Literal["development", "test", "production"] = "development"
+    app_env: Literal["development", "test", "hosted", "production"] = "development"
     debug: bool = False
 
-    # Server configuration (loopback-only for local research MVP)
+    # Server configuration (loopback-only locally; 0.0.0.0 allowed in hosted environments)
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
 
@@ -58,6 +62,14 @@ class Settings(BaseSettings):
     # Logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
+    # Hosted demonstration rate limiting (bounded in-memory per-client window)
+    demo_rate_limit_requests: int = Field(default=30, ge=1, le=1000)
+    demo_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    demo_rate_limit_max_keys: int = Field(default=1024, ge=16, le=10000)
+
+    # Compiled frontend directory for hosted production static serving
+    frontend_dist_dir: Path = Field(default=DEFAULT_FRONTEND_DIST_DIR)
+
     @field_validator("app_name", "app_version", mode="before")
     @classmethod
     def _strip_non_empty(cls, value: object) -> object:
@@ -77,15 +89,25 @@ class Settings(BaseSettings):
 
     @field_validator("host", mode="before")
     @classmethod
-    def _validate_loopback_host(cls, value: object) -> str:
+    def _normalize_host(cls, value: object) -> str:
         if not isinstance(value, str):
             raise ValueError("HOST must be a string.")
         normalized = value.strip().lower()
-        if normalized not in LOOPBACK_HOSTS:
-            raise ValueError(
-                "HOST must be a loopback address (127.0.0.1, localhost, or ::1)."
-            )
+        if not normalized:
+            raise ValueError("HOST must not be empty.")
         return normalized
+
+    @field_validator("port", mode="before")
+    @classmethod
+    def _validate_port(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("PORT must be an integer between 1 and 65535.")
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("PORT must not be empty.")
+            return stripped
+        return value
 
     @field_validator("model_mode", mode="before")
     @classmethod
@@ -137,14 +159,13 @@ class Settings(BaseSettings):
             raise ValueError("CORS_ORIGINS must be a comma-separated string or list.")
 
         if not raw_items:
-            raise ValueError("CORS_ORIGINS must include at least one local origin.")
+            raise ValueError("CORS_ORIGINS must include at least one valid origin.")
 
         validated: list[str] = []
         for origin in raw_items:
-            if origin == "*":
+            if "*" in origin:
                 raise ValueError("Wildcard '*' is not allowed in CORS_ORIGINS.")
             parsed = urlparse(origin)
-            hostname = (parsed.hostname or "").lower()
             if (
                 parsed.scheme not in {"http", "https"}
                 or not parsed.netloc
@@ -153,13 +174,52 @@ class Settings(BaseSettings):
                 or parsed.params
                 or parsed.query
                 or parsed.fragment
-                or hostname not in LOOPBACK_HOSTS
             ):
                 raise ValueError(
-                    f"Invalid CORS origin '{origin}'. Only exact local loopback origins without paths are allowed."
+                    f"Invalid CORS origin '{origin}'. Only exact scheme://host[:port] origins without paths are allowed."
                 )
             validated.append(origin)
         return validated
+
+    @model_validator(mode="after")
+    def _validate_environment_profile(self) -> "Settings":
+        is_hosted = self.app_env in HOSTED_ENVS
+        if is_hosted:
+            if "host" not in self.model_fields_set:
+                self.host = "0.0.0.0"
+            elif self.host not in HOSTED_HOSTS:
+                raise ValueError(
+                    "HOST must be 0.0.0.0 or a loopback address in hosted environments."
+                )
+
+            if self.debug:
+                raise ValueError("DEBUG must be false in hosted environments.")
+
+            if self.model_api_url is not None or self.model_api_key is not None:
+                raise ValueError(
+                    "External model API settings are not permitted in hosted mock-only mode."
+                )
+
+            if "cors_origins" not in self.model_fields_set:
+                self.cors_origins = []
+            else:
+                for origin in self.cors_origins:
+                    if urlparse(origin).scheme != "https":
+                        raise ValueError(
+                            f"Invalid hosted CORS origin '{origin}'. Hosted CORS_ORIGINS must use https://."
+                        )
+        else:
+            if self.host not in LOOPBACK_HOSTS:
+                raise ValueError(
+                    "HOST must be a loopback address (127.0.0.1, localhost, or ::1)."
+                )
+            for origin in self.cors_origins:
+                hostname = (urlparse(origin).hostname or "").lower()
+                if hostname not in LOOPBACK_HOSTS:
+                    raise ValueError(
+                        f"Invalid CORS origin '{origin}'. Only exact local loopback origins without paths are allowed."
+                    )
+        return self
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -167,6 +227,18 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return value.strip().upper()
         return value
+
+    @field_validator("frontend_dist_dir", mode="before")
+    @classmethod
+    def _resolve_frontend_dist_dir(cls, value: object) -> Path:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return DEFAULT_FRONTEND_DIST_DIR
+        path = Path(value) if isinstance(value, str) else value
+        if not isinstance(path, Path):
+            raise ValueError("FRONTEND_DIST_DIR must be a valid filesystem path.")
+        if not path.is_absolute():
+            return (REPO_ROOT / path).resolve()
+        return path.resolve()
 
     @property
     def max_image_bytes(self) -> int:
@@ -178,6 +250,16 @@ class Settings(BaseSettings):
         """Maximum allowed video upload size in bytes (MiB-based)."""
         return self.max_video_size_mb * 1024 * 1024
 
+    @property
+    def is_hosted(self) -> bool:
+        """Whether the application is running in a hosted/production profile."""
+        return self.app_env in HOSTED_ENVS
+
+    @property
+    def uploads_allowed(self) -> bool:
+        """Whether arbitrary media uploads are permitted (local development/test only)."""
+        return not self.is_hosted
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
@@ -186,7 +268,8 @@ def get_settings() -> Settings:
         return Settings()
     except ValidationError as exc:
         invalid_fields = [
-            ".".join(str(part) for part in err.get("loc", ())) for err in exc.errors()
+            ".".join(str(part) for part in err.get("loc", ())) or "settings"
+            for err in exc.errors()
         ]
         _logger.error("Invalid configuration for fields: %s", invalid_fields)
         raise RuntimeError(

@@ -6,7 +6,7 @@ Status: implemented local mock-first modular monorepo (Phases 1–8). The origin
 React + Vite (JavaScript), Tailwind CSS, shadcn/ui where useful, Lucide React, Recharts; FastAPI, Pydantic, Uvicorn, python-multipart, Pillow and optional OpenCV headless for bounded media validation; pytest and HTTPX for tests. HTTPX for future live adapter only. No PyTorch, GPU, database or cloud dependency for MVP. Pin versions after installation and keep lockfiles. Use system-compatible current stable dependencies; versions are not verified here.
 
 ## Runtime boundaries
-Browser -> local FastAPI -> validation -> mock service -> response schemas -> browser. Research metrics are a static, separately sourced fixture. No request reaches the external model in mock mode. Live service is an explicit unimplemented adapter returning 503 until verified; never silently fall back. Backend listens on loopback by default. Browser uses relative `/api` through Vite dev proxy; production hosting is deferred.
+Browser -> FastAPI -> (local: Vite dev proxy + upload validation -> mock service; hosted: FastAPI serves compiled `frontend/dist` + SPA fallback with security headers, `/api/predict/*` blocked `403 UPLOADS_DISABLED` at ASGI middleware, `/api/demo/*` bodyless -> mock service) -> response schemas -> browser. Research metrics are a static, separately sourced fixture. No request reaches the external model in mock mode. Live service is an explicit unimplemented adapter returning 503 until verified; never silently fall back. Backend listens on loopback locally and `0.0.0.0:$PORT` via `python -m backend.start` in hosted profile.
 
 ## Implemented layout
 ```text

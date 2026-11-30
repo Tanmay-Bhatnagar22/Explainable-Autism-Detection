@@ -6,7 +6,10 @@ const TECH_STACK = [
   { layer: "Frontend", items: "React 19, Vite 6, Tailwind CSS v4, React Router, Lucide Icons, Recharts" },
   { layer: "Backend", items: "FastAPI, Pydantic v2, Pydantic Settings, Uvicorn, Pillow, OpenCV Headless" },
   { layer: "Testing", items: "Pytest, FastAPI TestClient, HTTPX (local verification)" },
-  { layer: "Runtime Mode", items: "Mock-only local loopback (127.0.0.1); no database, auth, or cloud inference" },
+  {
+    layer: "Runtime Mode",
+    items: "Mock-only demonstration (local loopback uploads or hosted synthetic-sample mode); no database, auth, or cloud inference",
+  },
 ];
 
 export function AboutPage() {

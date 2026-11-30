@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 224" width="224" height="224" role="img" aria-label="Synthetic geometric facial illustration for demonstration mode">
+  <rect width="224" height="224" rx="16" fill="#F1F5F9" />
+  <rect x="12" y="12" width="200" height="200" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="6 4" />
+  <!-- Geometric synthetic head outline -->
+  <circle cx="112" cy="112" r="64" fill="#CCFBF1" stroke="#0F766E" stroke-width="3" />
+  <!-- Geometric eyes -->
+  <circle cx="88" cy="96" r="8" fill="#0F172A" />
+  <circle cx="136" cy="96" r="8" fill="#0F172A" />
+  <!-- Geometric nose -->
+  <path d="M112 96 L106 118 L118 118 Z" fill="#14B8A6" opacity="0.6" />
+  <!-- Geometric expression arc -->
+  <path d="M84 134 Q112 154 140 134" fill="none" stroke="#0F766E" stroke-width="4" stroke-linecap="round" />
+  <!-- Synthetic label -->
+  <text x="112" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#475569">
+    SYNTHETIC GEOMETRIC SAMPLE (224x224)
+  </text>
+</svg>

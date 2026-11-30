@@ -1,0 +1,63 @@
+# Git and editor metadata
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Virtual environments and caches
+**/.venv/
+**/venv/
+**/env/
+**/__pycache__/
+**/*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend dependencies and local build output (built fresh in Stage 1)
+**/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/tests/
+npm-debug.log*
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets/
+
+# Tests, notebooks, datasets, model weights, and media
+tests/
+notebooks/
+datasets/
+uploads/
+downloads/
+temp/
+tmp/
+patient_data/
+private_data/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+weights/
+checkpoints/
+
+# Logs and temporary files
+*.log
+logs/
+*.tmp
+*.bak
+*.swp

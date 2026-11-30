@@ -1,4 +1,4 @@
-import { AlertTriangle, Play, RefreshCw, RotateCcw, Smile } from "lucide-react";
+import { AlertTriangle, Lock, Play, RefreshCw, RotateCcw, Smile } from "lucide-react";
 import {
   AnalysisStatePanel,
   BackendAvailabilityIndicator,
@@ -8,16 +8,21 @@ import { ProbabilityDistributionChart } from "../components/results/ProbabilityD
 import { ResultSummaryCard } from "../components/results/ResultSummaryCard";
 import { SimulatedResultBanner } from "../components/results/SimulatedResultBanner";
 import { MediaUpload } from "../components/upload/MediaUpload";
+import { SyntheticSamplePreview } from "../components/upload/SyntheticSamplePreview";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
 import { useAnalysisRequest } from "../hooks/useAnalysisRequest";
 import { useBackendStatus } from "../hooks/useBackendStatus";
 import { useMediaUpload } from "../hooks/useMediaUpload";
-import { FACIAL_EMOTION_LABELS, predictFacial } from "../services/apiClient";
+import {
+  FACIAL_EMOTION_LABELS,
+  predictFacial,
+  runFacialDemo,
+} from "../services/apiClient";
 
 export function FacialPage() {
-  const { status: backendStatus, modelStatus } = useBackendStatus();
+  const { status: backendStatus, modelStatus, refresh: refreshStatus } = useBackendStatus();
   const {
     file,
     previewUrl,
@@ -28,15 +33,25 @@ export function FacialPage() {
     handleMetadataLoaded,
     handleMetadataError,
   } = useMediaUpload("image");
-  const analysis = useAnalysisRequest(predictFacial);
+  const uploadAnalysis = useAnalysisRequest(predictFacial);
+  const demoAnalysis = useAnalysisRequest(runFacialDemo);
+
+  const uploadsAllowed =
+    backendStatus === "online" && modelStatus?.uploads_allowed === true;
+  const hostedDemoMode =
+    backendStatus === "online" &&
+    modelStatus?.uploads_allowed === false &&
+    Boolean(modelStatus?.sample_demo_available);
+  const analysis = hostedDemoMode ? demoAnalysis : uploadAnalysis;
 
   const handleFileSelect = (candidate) => {
-    analysis.reset();
+    uploadAnalysis.reset();
     selectFile(candidate);
   };
 
   const handleReset = () => {
-    analysis.reset();
+    uploadAnalysis.reset();
+    demoAnalysis.reset();
     clearFile();
   };
 
@@ -45,15 +60,19 @@ export function FacialPage() {
   };
 
   const handleMetadataErrorWithReset = () => {
-    analysis.reset();
+    uploadAnalysis.reset();
     handleMetadataError();
   };
 
   const hasValidPreview = Boolean(file && previewUrl && metadata && !uploadError);
   const serviceAvailable =
     backendStatus === "online" && Boolean(modelStatus?.facial_available);
-  const canSubmit =
-    hasValidPreview && serviceAvailable && analysis.status !== "loading";
+  const canSubmit = hostedDemoMode
+    ? serviceAvailable && analysis.status !== "loading"
+    : uploadsAllowed &&
+      hasValidPreview &&
+      serviceAvailable &&
+      analysis.status !== "loading";
 
   const panelState =
     analysis.status === "loading"
@@ -108,34 +127,91 @@ export function FacialPage() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Smile className="h-5 w-5 text-[#0F766E]" aria-hidden="true" />
-              <CardTitle>Image Input &amp; Local Preview</CardTitle>
+              <CardTitle>
+                {hostedDemoMode
+                  ? "Synthetic Demonstration Sample"
+                  : "Image Input & Local Preview"}
+              </CardTitle>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <MediaUpload
-              kind="image"
-              file={file}
-              previewUrl={previewUrl}
-              metadata={metadata}
-              error={uploadError}
-              disabled={analysis.status === "loading"}
-              onFileSelect={handleFileSelect}
-              onRemove={handleReset}
-              onMetadataLoaded={handleMetadataLoadedWithReset}
-              onMetadataError={handleMetadataErrorWithReset}
-            />
+            {backendStatus !== "online" && (
+              <div
+                role="status"
+                className="space-y-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm text-[#475569]"
+              >
+                <p className="font-medium text-[#0F172A]">
+                  {backendStatus === "checking"
+                    ? "Verifying backend demonstration capabilities…"
+                    : "Backend capabilities unavailable"}
+                </p>
+                <p className="text-xs text-[#64748B]">
+                  {backendStatus === "checking"
+                    ? "Uploads and demonstration actions remain disabled until the backend confirms the active mode."
+                    : "Unable to verify backend capabilities. Public uploads are not assumed available."}
+                </p>
+                {backendStatus === "offline" && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => refreshStatus()}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Retry Connection</span>
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {hostedDemoMode && (
+              <div className="space-y-4">
+                <div
+                  role="note"
+                  className="flex items-start gap-2.5 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] p-3.5 text-xs text-[#0C4A6E]"
+                >
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p>
+                    <span className="font-semibold">Public uploads disabled in hosted mode:</span>{" "}
+                    For privacy and security, arbitrary image uploads are blocked on
+                    hosted deployments. Use the built-in synthetic sample below to run
+                    the fixed demonstration.
+                  </p>
+                </div>
+                <SyntheticSamplePreview kind="facial" />
+              </div>
+            )}
+
+            {uploadsAllowed && (
+              <MediaUpload
+                kind="image"
+                file={file}
+                previewUrl={previewUrl}
+                metadata={metadata}
+                error={uploadError}
+                disabled={analysis.status === "loading"}
+                onFileSelect={handleFileSelect}
+                onRemove={handleReset}
+                onMetadataLoaded={handleMetadataLoadedWithReset}
+                onMetadataError={handleMetadataErrorWithReset}
+              />
+            )}
 
             <div className="flex flex-wrap items-center gap-3 border-t border-[#F1F5F9] pt-4">
               <Button
                 variant="primary"
                 disabled={!canSubmit}
-                onClick={() => analysis.run(file)}
+                onClick={() => (hostedDemoMode ? analysis.run() : analysis.run(file))}
               >
                 <Play className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {analysis.status === "loading"
-                    ? "Running Demo Validation…"
-                    : "Run Facial Demo"}
+                    ? hostedDemoMode
+                      ? "Running Demonstration…"
+                      : "Running Demo Validation…"
+                    : hostedDemoMode
+                      ? "Run Demonstration"
+                      : "Run Facial Demo"}
                 </span>
               </Button>
               <Button
@@ -162,17 +238,26 @@ export function FacialPage() {
               <AnalysisStatePanel
                 state={panelState}
                 errorMessage={analysis.error || uploadError}
+                loadingMessage={
+                  hostedDemoMode ? "Running facial demonstration…" : "Validating media…"
+                }
                 emptyTitle={
-                  hasValidPreview
+                  hostedDemoMode
                     ? "Ready to run facial demonstration"
-                    : "No facial image selected"
+                    : hasValidPreview
+                      ? "Ready to run facial demonstration"
+                      : "No facial image selected"
                 }
                 emptyDescription={
-                  hasValidPreview
+                  hostedDemoMode
                     ? serviceAvailable
-                      ? "Click Run Facial Demo to validate the image with FastAPI and view the fixed mock output."
-                      : "Waiting for the local facial backend service to become available."
-                    : "Choose a valid JPEG or PNG image (max 5 MiB, 16 MP) to begin."
+                      ? "Click Run Demonstration to inspect the fixed simulated six-class emotion output."
+                      : "Waiting for the hosted facial demonstration endpoint."
+                    : hasValidPreview
+                      ? serviceAvailable
+                        ? "Click Run Facial Demo to validate the image with FastAPI and view the fixed mock output."
+                        : "Waiting for the facial backend service to become available."
+                      : "Choose a valid JPEG or PNG image (max 5 MiB, 16 MP) to begin."
                 }
               >
                 {analysis.result && (
@@ -204,7 +289,7 @@ export function FacialPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => analysis.run(file)}
+                  onClick={() => (hostedDemoMode ? analysis.run() : analysis.run(file))}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Retry Request</span>
